@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:17                 # pinned major version
+    ports:
+      - "5432:5432"                    # laptop:container
+    env_file: .env                     # user, password and DB name come from here
+    volumes:
+      - pgdata:/var/lib/postgresql/data   # named volume, so data survives
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 5
+
+volumes:
+  pgdata:
