@@ -1,0 +1,15 @@
+schemaVersion: "1"
+name: opencode-job-notes
+agent: opencode
+workspace: .
+
+kits:
+  - sbx/opencode
+  - sbx/playwright
+
+env:
+  NODE_ENV: development
+
+ports:
+  - sandbox: 3000
+    host: 3000
