@@ -1,0 +1,40 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { pool } from "@/lib/db";
+import { hashPassword } from "@/lib/auth";
+
+const registerSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(8),
+});
+
+export async function POST(request: NextRequest) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const parsed = registerSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid email or password (min 8 chars)" }, { status: 400 });
+  }
+
+  const { email, password } = parsed.data;
+  const passwordHash = hashPassword(password);
+
+  try {
+    const result = await pool.query(
+      "INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, email, created_at",
+      [email.toLowerCase(), passwordHash],
+    );
+    return NextResponse.json(result.rows[0], { status: 201 });
+  } catch (err: any) {
+    if (err.code === "23505") {
+      return NextResponse.json({ error: "Email already registered" }, { status: 409 });
+    }
+    console.error(err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}

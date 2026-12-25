@@ -1,57 +1,72 @@
 import { NextRequest, NextResponse } from "next/server";
-import { pool } from "@/lib/db";
 import { z } from "zod";
+import { pool } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
+
+const CreateJobSchema = z.object({
+  company: z.string().min(1),
+  role: z.string().min(1),
+  location: z.string().optional(),
+});
 
 export async function GET(request: NextRequest) {
+  const user = await getSessionUser(request);
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const status = request.nextUrl.searchParams.get("status");
 
-  if (!status) {
-    return NextResponse.json({ error: "status is required" }, { status: 400 });
+  try {
+    const result = status
+      ? await pool.query(
+          "SELECT id, company, role, status, location, created_at FROM jobs WHERE user_id = $1 AND status = $2 ORDER BY created_at DESC",
+          [user.userId, status],
+        )
+      : await pool.query(
+          "SELECT id, company, role, status, location, created_at FROM jobs WHERE user_id = $1 ORDER BY created_at DESC",
+          [user.userId],
+        );
+
+    return NextResponse.json({ jobs: result.rows });
+  } catch (err) {
+    console.error("GET /api/jobs failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
+}
+
+export async function POST(request: NextRequest) {
+  const user = await getSessionUser(request);
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const parsed = CreateJobSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 400 },
+    );
+  }
+
+  const { company, role, location } = parsed.data;
 
   try {
     const result = await pool.query(
-      "SELECT id, company, role, status FROM jobs WHERE status = $1",
-      [status],
+      "INSERT INTO jobs (user_id, company, role, location) VALUES ($1, $2, $3, $4) RETURNING id, user_id, company, role, status, location, created_at",
+      [user.userId, company, role, location ?? null],
     );
-    return NextResponse.json(result.rows);
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
-  } 
-}
 
-const createJobSchema = z.object({
-  userId: z.number().int().positive(),
-  company: z.string().trim().min(1),
-  role: z.string().trim().min(1),
-  location: z.string().trim().min(1).optional(),
-});
-
-export async function POST(request: NextRequest) {
-  try {
-    const parsed = createJobSchema.safeParse(await request.json());
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Bad Request' }, { status: 400 });
-    }
-    const { userId, company, role, location } = parsed.data;
-
-    try {
-      const result = await pool.query(
-        `INSERT INTO jobs (user_id, company, role, location) VALUES ($1, $2, $3, $4) RETURNING id, user_id, company, role, status, location, created_at`,
-        [userId, company, role, location]
-      );
-      return NextResponse.json(result.rows[0], { status: 201 });
-    } catch (err: any) {
-      console.error(err);
-      if (err.code === "23503") {
-        return NextResponse.json({ error: 'User not found' }, { status: 404 });
-      } else {
-        return NextResponse.json({ error: 'internal server error' }, { status: 500 });
-      }
-    }
-  } catch (err: any) {
-    console.error(err);
-    return NextResponse.json({ error: 'Bad Request' }, { status: 400 });
+    return NextResponse.json(result.rows[0], { status: 201 });
+  } catch (err) {
+    console.error("POST /api/jobs failed:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
