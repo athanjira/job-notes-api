@@ -14,7 +14,6 @@ const CreateJobSchema = z.object({
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user) {
-    console.error("Unauthorized access attempt");
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
@@ -41,7 +40,6 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user) {
-    console.error("Unauthorized access attempt");
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
@@ -60,13 +58,11 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    console.error("Invalid JSON body");
     return apiError(400, "BAD_REQUEST", "Invalid JSON");
   }
 
   const parsed = CreateJobSchema.safeParse(body);
   if (!parsed.success) {
-    console.error("Validation failed:", parsed.error);
     return apiError(400, "VALIDATION_ERROR", "Validation failed", z.flattenError(parsed.error));
   }
 

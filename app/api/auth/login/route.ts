@@ -13,14 +13,12 @@ export async function POST(request: NextRequest) {
   let body: unknown;
   try {
     body = await request.json();
-  } catch (err) {
-    console.error("Invalid JSON:", err);
+  } catch {
     return apiError(400, "BAD_REQUEST", "Invalid JSON body");
   }
 
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
-    console.error("Validation failed:", parsed.error);
     return apiError(400, "VALIDATION_ERROR", "Email and password are required");
   }
 
@@ -34,7 +32,6 @@ export async function POST(request: NextRequest) {
     const user = result.rows[0];
 
     if (!user || !user.password_hash || !verifyPassword(password, user.password_hash)) {
-      console.error("Invalid login attempt for email:", email);
       return apiError(401, "UNAUTHORIZED", "Invalid email or password");
     }
 

@@ -7,14 +7,12 @@ import { z } from "zod";
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(request);
   if (!user) {
-    console.error("Unauthorized access attempt");
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
   const { id } = await context.params;
   const jobId = Number(id);
   if (!Number.isInteger(jobId) || jobId <= 0) {
-    console.error("Invalid job id:", jobId);
     return apiError(400, "BAD_REQUEST", "Invalid job id");
   }
 
@@ -24,12 +22,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       [jobId],
     );
     if (jobResult.rows.length === 0) {
-      console.error("Job not found:", jobId);
       return apiError(404, "NOT_FOUND", "Job not found");
     }
     const { user_id, ...job } = jobResult.rows[0];
     if (Number(user_id) !== user.userId) {
-      console.error("Forbidden access attempt by user:", user.userId);
       return apiError(403, "FORBIDDEN", "Forbidden");
     }
 
@@ -62,14 +58,12 @@ export async function PATCH(
 ) {
   const user = await getSessionUser(request);
   if (!user) {
-    console.error("Unauthorized access attempt");
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
   const { id } = await context.params;
   const jobId = Number(id);
   if (!Number.isInteger(jobId) || jobId <= 0) {
-    console.error("Invalid job id:", jobId);
     return apiError(400, "BAD_REQUEST", "Invalid job id");
   }
 
@@ -77,13 +71,11 @@ export async function PATCH(
   try {
     body = await request.json();
   } catch {
-    console.error("Invalid JSON body");
     return apiError(400, "BAD_REQUEST", "Invalid JSON body");
   }
 
   const parsed = UpdateJobSchema.safeParse(body);
   if (!parsed.success) {
-    console.error("Validation failed:", parsed.error);
     return apiError(400, "VALIDATION_ERROR", "Validation failed", z.flattenError(parsed.error));
   }
 
@@ -93,11 +85,9 @@ export async function PATCH(
       [jobId],
     );
     if (existing.rows.length === 0) {
-      console.error("Job not found:", jobId);
       return apiError(404, "NOT_FOUND", "Job not found");
     }
     if (Number(existing.rows[0].user_id) !== user.userId) {
-      console.error("Forbidden access attempt by user:", user.userId, "for job id:", jobId);
       return apiError(403, "FORBIDDEN", "You do not own this job");
     }
 
@@ -134,14 +124,12 @@ export async function DELETE(
 ) {
   const user = await getSessionUser(request);
   if (!user) {
-    console.error("Unauthorized access attempt");
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
   const { id } = await context.params;
   const jobId = Number(id);
   if (!Number.isInteger(jobId) || jobId <= 0) {
-    console.error("Invalid job id:", jobId);
     return apiError(400, "BAD_REQUEST", "Invalid job id");
   }
 
@@ -152,12 +140,10 @@ export async function DELETE(
     );
 
     if (existing.rows.length === 0) {
-      console.error("Job not found:", jobId);
       return apiError(404, "NOT_FOUND", "Job not found");
     }
 
     if (Number(existing.rows[0].user_id) !== user.userId) {
-      console.error("Forbidden access attempt by user:", user.userId, "for job id:", jobId);
       return apiError(403, "FORBIDDEN", "You do not own this job");
     }
 
