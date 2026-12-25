@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { pool } from "@/lib/db";
 import { createSessionToken, SESSION_COOKIE, verifyPassword } from "@/lib/auth";
+import { apiError } from "@/lib/api-error";
 
 const loginSchema = z.object({
   email: z.string().trim().email(),
@@ -12,13 +13,15 @@ export async function POST(request: NextRequest) {
   let body: unknown;
   try {
     body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  } catch (err) {
+    console.error("Invalid JSON:", err);
+    return apiError(400, "BAD_REQUEST", "Invalid JSON body");
   }
 
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
+    console.error("Validation failed:", parsed.error);
+    return apiError(400, "VALIDATION_ERROR", "Email and password are required");
   }
 
   const { email, password } = parsed.data;
@@ -31,7 +34,8 @@ export async function POST(request: NextRequest) {
     const user = result.rows[0];
 
     if (!user || !user.password_hash || !verifyPassword(password, user.password_hash)) {
-      return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
+      console.error("Invalid login attempt for email:", email);
+      return apiError(401, "UNAUTHORIZED", "Invalid email or password");
     }
 
     const token = await createSessionToken({
@@ -50,6 +54,6 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
 }

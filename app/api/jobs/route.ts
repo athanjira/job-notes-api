@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { pool } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { apiError } from "@/lib/api-error";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const CreateJobSchema = z.object({
   company: z.string().min(1),
@@ -12,7 +14,8 @@ const CreateJobSchema = z.object({
 export async function GET(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    console.error("Unauthorized access attempt");
+    return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
   const status = request.nextUrl.searchParams.get("status");
@@ -31,29 +34,40 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ jobs: result.rows });
   } catch (err) {
     console.error("GET /api/jobs failed:", err);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
 }
 
 export async function POST(request: NextRequest) {
   const user = await getSessionUser(request);
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    console.error("Unauthorized access attempt");
+    return apiError(401, "UNAUTHORIZED", "Authentication required");
+  }
+
+  const limit = checkRateLimit(`create-job:${user.userId}`, 3, 30_000);
+  if (!limit.allowed) {
+    return apiError(
+      429,
+      "RATE_LIMITED",
+      "Too many requests. Please try again later.",
+      undefined,
+      { "Retry-After": String(limit.retryAfterSeconds) },
+    );
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    console.error("Invalid JSON body");
+    return apiError(400, "BAD_REQUEST", "Invalid JSON");
   }
 
   const parsed = CreateJobSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Validation failed", details: parsed.error.flatten() },
-      { status: 400 },
-    );
+    console.error("Validation failed:", parsed.error);
+    return apiError(400, "VALIDATION_ERROR", "Validation failed", z.flattenError(parsed.error));
   }
 
   const { company, role, location } = parsed.data;
@@ -67,6 +81,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result.rows[0], { status: 201 });
   } catch (err) {
     console.error("POST /api/jobs failed:", err);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
 }
