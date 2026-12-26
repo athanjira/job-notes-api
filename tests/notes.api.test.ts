@@ -6,7 +6,9 @@ let cookie = "";
 let createdNoteId: number | null = null;
 let jobId: string;
 
-process.loadEnvFile(".env");
+if (!process.env.DATABASE_URL) {
+  process.loadEnvFile(".env");
+}
 const db = new Pool({ connectionString: process.env.DATABASE_URL });
 
 beforeAll(async () => {

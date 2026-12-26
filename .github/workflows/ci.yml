@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: test-password
+          POSTGRES_DB: app_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://app:test-password@localhost:5432/app_test
+      AUTH_SECRET: ci-test-secret-at-least-32-chars-long
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+      - name: Run SQL migrations and seed Anna's jobs
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/000_init.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/001_add_location_to_jobs.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/002_add_password_hash.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/seed-test.sql
+
+      - name: Start Next.js server and run API tests
+        run: |
+          npm run start &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3000/api/jobs >/dev/null 2>&1 || [ $? -eq 22 ] && break
+            sleep 1
+          done
+          curl -sf -X POST http://localhost:3000/api/auth/register \
+            -H "Content-Type: application/json" \
+            -d '{"email":"dana@example.com","password":"secret-password-1"}'
+          npm test
