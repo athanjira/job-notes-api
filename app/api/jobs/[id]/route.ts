@@ -83,6 +83,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       status: 500,
       durationMs: Date.now() - start,
       errorCode: "INTERNAL_ERROR",
+      errorMessage: err instanceof Error ? err.message : String(err)
     });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
@@ -218,6 +219,7 @@ export async function PATCH(
       status: 500,
       durationMs: Date.now() - start,
       errorCode: "INTERNAL_ERROR",
+      errorMessage: err instanceof Error ? err.message : String(err)
     });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
@@ -303,6 +305,7 @@ export async function DELETE(
       status: 500,
       durationMs: Date.now() - start,
       errorCode: "INTERNAL_ERROR",
+      errorMessage: err instanceof Error ? err.message : String(err)
     });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }

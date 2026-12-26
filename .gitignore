@@ -4,3 +4,6 @@ node_modules/
 .DS_Store
 cookies.txt
 *.tsbuildinfo
+next-env.d.ts
+.postman/
+workspace.globals.yaml

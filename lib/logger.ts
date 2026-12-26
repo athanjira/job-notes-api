@@ -4,6 +4,7 @@ type RequestLog = {
   status: number;
   durationMs: number;
   errorCode?: string;
+  errorMessage?: string;
 };
 
 export function logRequest(entry: RequestLog) {

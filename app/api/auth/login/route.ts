@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
       status: 500,
       durationMs: Date.now() - start,
       errorCode: "INTERNAL_ERROR",
+      errorMessage: err instanceof Error ? err.message : String(err)
     });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
