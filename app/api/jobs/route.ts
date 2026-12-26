@@ -4,7 +4,9 @@ import { pool } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { apiError } from "@/lib/api-error";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { logRequest } from "@/lib/logger";
 
+const path = "/api/jobs";
 const CreateJobSchema = z.object({
   company: z.string().min(1),
   role: z.string().min(1),
@@ -12,8 +14,18 @@ const CreateJobSchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
+  const method = "GET";
+  const start = Date.now();
+  
   const user = await getSessionUser(request);
   if (!user) {
+    logRequest({
+      method,
+      path,
+      status:401,
+      durationMs: Date.now() - start,
+      errorCode: "UNAUTHORIZED",
+    });
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
@@ -30,21 +42,51 @@ export async function GET(request: NextRequest) {
           [user.userId],
         );
 
+    logRequest({
+      method,
+      path,
+      status: 200,
+      durationMs: Date.now() - start,
+      errorCode: undefined,
+    });
     return NextResponse.json({ jobs: result.rows });
   } catch (err) {
-    console.error("GET /api/jobs failed:", err);
+    logRequest({
+      method,
+      path,
+      status: 500,
+      durationMs: Date.now() - start,
+      errorCode: "INTERNAL_ERROR",
+    });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
 }
 
 export async function POST(request: NextRequest) {
+  const method = "POST";
+  const start = Date.now();
+
   const user = await getSessionUser(request);
   if (!user) {
+    logRequest({
+      method,
+      path,
+      status: 401,
+      durationMs: Date.now() - start,
+      errorCode: "UNAUTHORIZED",
+    });
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
   const limit = checkRateLimit(`create-job:${user.userId}`, 3, 30_000);
   if (!limit.allowed) {
+    logRequest({
+      method,
+      path,
+      status: 429,
+      durationMs: Date.now() - start,
+      errorCode: "RATE_LIMITED",
+    });
     return apiError(
       429,
       "RATE_LIMITED",
@@ -58,11 +100,25 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
+    logRequest({
+      method,
+      path,
+      status: 400,
+      durationMs: Date.now() - start,
+      errorCode: "BAD_REQUEST",
+    });
     return apiError(400, "BAD_REQUEST", "Invalid JSON");
   }
 
   const parsed = CreateJobSchema.safeParse(body);
   if (!parsed.success) {
+    logRequest({
+      method,
+      path,
+      status: 400,
+      durationMs: Date.now() - start,
+      errorCode: "VALIDATION_ERROR",
+    });
     return apiError(400, "VALIDATION_ERROR", "Validation failed", z.flattenError(parsed.error));
   }
 
@@ -74,9 +130,22 @@ export async function POST(request: NextRequest) {
       [user.userId, company, role, location ?? null],
     );
 
+    logRequest({
+      method,
+      path,
+      status: 201,
+      durationMs: Date.now() - start,
+      errorCode: undefined,
+    });
     return NextResponse.json(result.rows[0], { status: 201 });
   } catch (err) {
-    console.error("POST /api/jobs failed:", err);
+    logRequest({
+      method,
+      path,
+      status: 500,
+      durationMs: Date.now() - start,
+      errorCode: "INTERNAL_ERROR",
+    });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
 }

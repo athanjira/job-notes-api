@@ -2,17 +2,37 @@ import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { apiError } from "@/lib/api-error";
+import { logRequest } from "@/lib/logger";
 import { z } from "zod";
 
+const path = "/api/jobs/[id]";
+
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const method = "GET";
+  const start = Date.now();
+
   const user = await getSessionUser(request);
   if (!user) {
+    logRequest({
+      method,
+      path,
+      status: 401,
+      durationMs: Date.now() - start,
+      errorCode: "UNAUTHORIZED",
+    });
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
   const { id } = await context.params;
   const jobId = Number(id);
   if (!Number.isInteger(jobId) || jobId <= 0) {
+    logRequest({
+      method,
+      path,
+      status: 400,
+      durationMs: Date.now() - start,
+      errorCode: "BAD_REQUEST",
+    });
     return apiError(400, "BAD_REQUEST", "Invalid job id");
   }
 
@@ -22,10 +42,24 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       [jobId],
     );
     if (jobResult.rows.length === 0) {
+      logRequest({
+        method,
+        path,
+        status: 404,
+        durationMs: Date.now() - start,
+        errorCode: "NOT_FOUND",
+      });
       return apiError(404, "NOT_FOUND", "Job not found");
     }
     const { user_id, ...job } = jobResult.rows[0];
     if (Number(user_id) !== user.userId) {
+      logRequest({
+        method,
+        path,
+        status: 403,
+        durationMs: Date.now() - start,
+        errorCode: "FORBIDDEN",
+      });
       return apiError(403, "FORBIDDEN", "Forbidden");
     }
 
@@ -34,9 +68,22 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       [jobId],
     );
 
+    logRequest({
+      method,
+      path,
+      status: 200,
+      durationMs: Date.now() - start,
+      errorCode: undefined,
+    });
     return NextResponse.json({ job, notes: notesResult.rows });
   } catch (err) {
-    console.error("Internal server error for job id:", jobId);
+    logRequest({
+      method,
+      path,
+      status: 500,
+      durationMs: Date.now() - start,
+      errorCode: "INTERNAL_ERROR",
+    });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
 }
@@ -56,14 +103,31 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
+  const method = "PATCH";
+  const start = Date.now();
+
   const user = await getSessionUser(request);
   if (!user) {
+    logRequest({
+      method,
+      path,
+      status: 401,
+      durationMs: Date.now() - start,
+      errorCode: "UNAUTHORIZED",
+    });
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
   const { id } = await context.params;
   const jobId = Number(id);
   if (!Number.isInteger(jobId) || jobId <= 0) {
+    logRequest({
+      method,
+      path,
+      status: 400,
+      durationMs: Date.now() - start,
+      errorCode: "BAD_REQUEST",
+    });
     return apiError(400, "BAD_REQUEST", "Invalid job id");
   }
 
@@ -71,11 +135,25 @@ export async function PATCH(
   try {
     body = await request.json();
   } catch {
+    logRequest({
+      method,
+      path,
+      status: 400,
+      durationMs: Date.now() - start,
+      errorCode: "BAD_REQUEST",
+    });
     return apiError(400, "BAD_REQUEST", "Invalid JSON body");
   }
 
   const parsed = UpdateJobSchema.safeParse(body);
   if (!parsed.success) {
+    logRequest({
+      method,
+      path,
+      status: 400,
+      durationMs: Date.now() - start,
+      errorCode: "VALIDATION_ERROR",
+    });
     return apiError(400, "VALIDATION_ERROR", "Validation failed", z.flattenError(parsed.error));
   }
 
@@ -85,9 +163,23 @@ export async function PATCH(
       [jobId],
     );
     if (existing.rows.length === 0) {
+      logRequest({
+        method,
+        path,
+        status: 404,
+        durationMs: Date.now() - start,
+        errorCode: "NOT_FOUND",
+      });
       return apiError(404, "NOT_FOUND", "Job not found");
     }
     if (Number(existing.rows[0].user_id) !== user.userId) {
+      logRequest({
+        method,
+        path,
+        status: 403,
+        durationMs: Date.now() - start,
+        errorCode: "FORBIDDEN",
+      });
       return apiError(403, "FORBIDDEN", "You do not own this job");
     }
 
@@ -111,9 +203,22 @@ export async function PATCH(
       ],
     );
 
+    logRequest({
+      method,
+      path,
+      status: 200,
+      durationMs: Date.now() - start,
+      errorCode: undefined,
+    });
     return NextResponse.json({ job: updated.rows[0] });
   } catch (err) {
-    console.error("PATCH /api/jobs/[id] failed:", err);
+    logRequest({
+      method,
+      path,
+      status: 500,
+      durationMs: Date.now() - start,
+      errorCode: "INTERNAL_ERROR",
+    });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
 }
@@ -122,14 +227,31 @@ export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
+  const method = "DELETE";
+  const start = Date.now();
+
   const user = await getSessionUser(request);
   if (!user) {
+    logRequest({
+      method,
+      path,
+      status: 401,
+      durationMs: Date.now() - start,
+      errorCode: "UNAUTHORIZED",
+    });
     return apiError(401, "UNAUTHORIZED", "Authentication required");
   }
 
   const { id } = await context.params;
   const jobId = Number(id);
   if (!Number.isInteger(jobId) || jobId <= 0) {
+    logRequest({
+      method,
+      path,
+      status: 400,
+      durationMs: Date.now() - start,
+      errorCode: "BAD_REQUEST",
+    });
     return apiError(400, "BAD_REQUEST", "Invalid job id");
   }
 
@@ -140,10 +262,24 @@ export async function DELETE(
     );
 
     if (existing.rows.length === 0) {
+      logRequest({
+        method,
+        path,
+        status: 404,
+        durationMs: Date.now() - start,
+        errorCode: "NOT_FOUND",
+      });
       return apiError(404, "NOT_FOUND", "Job not found");
     }
 
     if (Number(existing.rows[0].user_id) !== user.userId) {
+      logRequest({
+        method,
+        path,
+        status: 403,
+        durationMs: Date.now() - start,
+        errorCode: "FORBIDDEN",
+      });
       return apiError(403, "FORBIDDEN", "You do not own this job");
     }
 
@@ -152,9 +288,22 @@ export async function DELETE(
       user.userId,
     ]);
 
+    logRequest({
+      method,
+      path,
+      status: 200,
+      durationMs: Date.now() - start,
+      errorCode: undefined,
+    });
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    console.error("DELETE /api/jobs/[id] failed:", err);
+    logRequest({
+      method,
+      path,
+      status: 500,
+      durationMs: Date.now() - start,
+      errorCode: "INTERNAL_ERROR",
+    });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
 }

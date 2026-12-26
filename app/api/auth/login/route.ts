@@ -3,22 +3,41 @@ import { z } from "zod";
 import { pool } from "@/lib/db";
 import { createSessionToken, SESSION_COOKIE, verifyPassword } from "@/lib/auth";
 import { apiError } from "@/lib/api-error";
+import { logRequest } from "@/lib/logger";
 
+const path = "/api/auth/login";
 const loginSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(1),
 });
 
 export async function POST(request: NextRequest) {
+  const method = "POST";
+  const start = Date.now();
+
   let body: unknown;
   try {
     body = await request.json();
   } catch {
+    logRequest({
+      method,
+      path,
+      status: 400,
+      durationMs: Date.now() - start,
+      errorCode: "BAD_REQUEST",
+    });
     return apiError(400, "BAD_REQUEST", "Invalid JSON body");
   }
 
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
+    logRequest({
+      method,
+      path,
+      status: 400,
+      durationMs: Date.now() - start,
+      errorCode: "VALIDATION_ERROR",
+    });
     return apiError(400, "VALIDATION_ERROR", "Email and password are required");
   }
 
@@ -32,6 +51,13 @@ export async function POST(request: NextRequest) {
     const user = result.rows[0];
 
     if (!user || !user.password_hash || !verifyPassword(password, user.password_hash)) {
+      logRequest({
+        method,
+        path,
+        status: 401,
+        durationMs: Date.now() - start,
+        errorCode: "UNAUTHORIZED",
+      });
       return apiError(401, "UNAUTHORIZED", "Invalid email or password");
     }
 
@@ -48,9 +74,22 @@ export async function POST(request: NextRequest) {
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
     });
+    logRequest({
+      method,
+      path,
+      status: 200,
+      durationMs: Date.now() - start,
+      errorCode: undefined,
+    });
     return response;
   } catch (err) {
-    console.error(err);
+    logRequest({
+      method,
+      path,
+      status: 500,
+      durationMs: Date.now() - start,
+      errorCode: "INTERNAL_ERROR",
+    });
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   }
 }
