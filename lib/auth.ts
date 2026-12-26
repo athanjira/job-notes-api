@@ -1,12 +1,12 @@
 import crypto from "crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { NextRequest } from "next/server";
+import { getEnv } from "./env";
 
 export const SESSION_COOKIE = "session";
 
 function getSecret() {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret) throw new Error("AUTH_SECRET is not set");
+  const secret = getEnv().AUTH_SECRET;
   return new TextEncoder().encode(secret);
 }
 
@@ -42,8 +42,9 @@ export async function getSessionUser(
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
+  const secret = getSecret();
   try {
-    const { payload } = await jwtVerify(token, getSecret());
+    const { payload } = await jwtVerify(token, secret);
     if (typeof payload.userId !== "number" || typeof payload.email !== "string") {
       return null;
     }
